@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Interactive Movie Library</title>
+  <style>
+    /* ==========================================================
+       THEME (light cosmetic tweaks: colors, padding, font)
+       ----------------------------------------------------------
+       - Subtle dark palette with a warm accent
+       - Slightly larger paddings for better touch targets
+       - Modern system font stack
+       ========================================================== */
+    :root{
+      --gap:14px;            /* unified spacing unit */
+      --radius:14px;         /* soft rounded corners */
+      --bg:#0e1422;          /* page background */
+      --panel:#121a2e;       /* cards / header panels */
+      --panel-2:#1a2340;     /* hover / emphasis */
+      --border:#243056;      /* subtle borders */
+      --text:#eef3ff;        /* primary text */
+      --muted:#aab6e6;       /* secondary text */
+      --accent:#f4c430;      /* warm highlight (saffron) */
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, "Helvetica Neue", Arial, sans-serif;
+      background:var(--bg);
+      color:var(--text);
+      line-height:1.5;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+
+    /* ---------- Header ---------- */
+    header{
+      position:sticky;top:0;z-index:10;
+      background:var(--panel);
+      border-bottom:2px solid var(--accent);
+    }
+    .container{max-width:1100px;margin:0 auto;padding:12px 16px}
+    .top{display:grid;grid-template-columns:1fr auto;gap:var(--gap);align-items:center}
+    .brand{display:flex;align-items:center;gap:10px;min-width:0}
+    .brand h1{font-size:20px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .brand svg{width:28px;height:28px;flex:0 0 auto}
+
+    .bar{display:flex;gap:var(--gap);flex-wrap:wrap;align-items:center;justify-content:flex-end}
+    .tabs{display:flex;gap:8px}
+    .tab-btn{padding:10px 14px;border-radius:12px;border:1px solid var(--border);background:var(--panel-2);color:var(--text);cursor:pointer}
+    .tab-btn.active,.tab-btn:focus{outline:none;background:#24315f}
+
+    .search{display:flex;gap:8px;flex:1;min-width:260px}
+    .search input{flex:1;padding:12px 14px;border-radius:var(--radius);border:1px solid var(--border);outline:none;background:#0c1530;color:var(--text)}
+    .search button{padding:12px 16px;border-radius:12px;border:1px solid var(--border);background:var(--panel-2);color:var(--text);cursor:pointer}
+    .search button:hover{background:#24315f}
+
+    /* ---------- Main ---------- */
+    main{padding:18px 16px}
+    .status{min-height:20px;font-size:14px;color:var(--muted)}
+
+    /* Responsive card grid (side-by-side) */
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
+
+    .card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;display:flex;flex-direction:column}
+    .card img{width:100%;aspect-ratio:2/3;object-fit:cover;background:#0b122a}
+    .card .body{padding:12px;display:flex;flex-direction:column;gap:8px}
+    .title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .meta{opacity:.9;color:var(--muted);font-size:13px}
+    .row{display:flex;gap:8px;flex-wrap:wrap}
+    .row button{padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:var(--panel-2);color:var(--text);cursor:pointer}
+    .row button:hover{background:#24315f}
+
+    .empty{opacity:.85;text-align:center;padding:28px;border:1px dashed var(--border);border-radius:var(--radius)}
+
+    /* ---------- Modal ---------- */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:20px}
+    .modal-backdrop.show{display:flex}
+
+    .modal{background:var(--panel);border:2px solid var(--accent);border-radius:16px;max-width:900px;width:100%;display:grid;grid-template-columns:260px 1fr;gap:16px;overflow:hidden}
+    .modal img{width:100%;height:100%;object-fit:cover;background:#0b122a}
+    .modal .content{padding:16px;display:flex;flex-direction:column;gap:10px}
+    .modal h3{margin:0}
+    .modal .meta{color:var(--muted)}
+    .modal .actions{margin-top:auto;display:flex;gap:8px}
+    .modal .actions button{padding:10px 14px;border-radius:12px;border:1px solid var(--border);background:var(--panel-2);color:var(--text);cursor:pointer}
+    .modal .actions button:hover{background:#24315f}
+
+    @media (max-width:720px){
+      .top{grid-template-columns:1fr}
+      .modal{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+    <header>
+    <div class="container top">
+      <div class="brand" title="Interactive Movie Library">
+        <!-- Inline SVG icon: minimalist clapperboard -->
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M3 8h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8Z" stroke="var(--accent)" stroke-width="1.5"/>
+          <path d="M3 8l3.5-4L13 8M13 8l3.5-4L21 8M6.5 4H10m3.5 0H17" stroke="var(--accent)" stroke-width="1.5"/>
+        </svg>
+        <h1>Interactive Movie Library</h1>
+      </div>
+
+      <div class="bar">
+        <div class="tabs" role="tablist">
+          <button class="tab-btn active" data-tab="search" role="tab" aria-selected="true">Search</button>
+          <button class="tab-btn" data-tab="favorites" role="tab" aria-selected="false">Favorites</button>
+        </div>
+        <form class="search" id="searchForm" autocomplete="off">
+          <input id="query" type="text" placeholder="Search for a movie... (e.g., Inception)" />
+          <button type="submit" aria-label="Search">Search</button>
+        </form>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="status" class="status" aria-live="polite"></div>
+
+    <section id="searchView" class="view" aria-label="Search results">
+      <div id="results" class="grid" aria-live="polite"></div>
+      <div id="resultsEmpty" class="empty" hidden>Type a title and press <b>Search</b>.</div>
+    </section>
+
+    <section id="favoritesView" class="view" hidden aria-label="Favorites">
+      <div id="favoritesGrid" class="grid" aria-live="polite"></div>
+      <div id="favoritesEmpty" class="empty" hidden>No favorites yet.</div>
+    </section>
+  </main>
+
+  <!-- ================= Modal ================= -->
+  <div id="modalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal" role="document">
+      <img id="modalPoster" alt="Poster" />
+      <div class="content">
+        <h3 id="modalTitle">Title</h3>
+        <div id="modalMeta" class="meta"></div>
+        <p id="modalPlot"></p>
+        <div class="actions">
+          <button id="modalFavBtn" type="button">Add to Favorites</button>
+          <button id="modalCloseBtn" type="button">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  /* ==========================================================
+     ARCHITECTURE OVERVIEW (Module Pattern)
+     ----------------------------------------------------------
+     - MovieService:     Talks to OMDb API (search + details)
+     - FavoritesManager: Persists favorites in localStorage
+     - UIController:     Wires events, renders DOM, handles modal
+     ========================================================== */
+
+  // ---------- Module: MovieService ----------
+  const MovieService = (apiKey) => {
+    const BASE = 'https://www.omdbapi.com/';
+
+    /** Search movies by title.
+     *  Returns: { Search: Movie[], totalResults: number } or an empty set with Error
+     */
+    async function search(title) {
+      const url = `${BASE}?apikey=${encodeURIComponent(apiKey)}&s=${encodeURIComponent(title.trim())}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Network error while searching');
+      const data = await res.json();
+      if (data.Response === 'False') return { Search: [], totalResults: 0, Error: data.Error };
+      return data;
+    }
+
+    /** Fetch detailed info for a single movie by imdbID */
+    async function details(imdbID) {
+      const url = `${BASE}?apikey=${encodeURIComponent(apiKey)}&i=${encodeURIComponent(imdbID)}&plot=full`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Network error while loading details');
+      const data = await res.json();
+      if (data.Response === 'False') throw new Error(data.Error || 'Movie not found');
+      return data;
+    }
+
+    return { search, details };
+  };
+
+  // ---------- Module: FavoritesManager ----------
+  const FavoritesManager = () => {
+    const KEY = 'movie_favorites_v1';
+
+    // Helpers for safe JSON roundtrip
+    function _load(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
+    function _save(list){ localStorage.setItem(KEY, JSON.stringify(list)); }
+
+    function list(){ return _load(); }
+    function has(id){ return _load().some(x => x.imdbID === id); }
+
+    /** Add a minimal movie record to favorites (id+title+year+poster) */
+    function add(movie){
+      const items = _load();
+      if (!items.some(x => x.imdbID === movie.imdbID)){
+        items.push({ imdbID: movie.imdbID, Title: movie.Title, Year: movie.Year, Poster: movie.Poster || '', Type: movie.Type || 'movie' });
+        _save(items);
+      }
+    }
+
+    /** Remove by imdbID */
+    function remove(id){ _save(_load().filter(x => x.imdbID !== id)); }
+
+    return { list, has, add, remove };
+  };
+
+  // ---------- Module: UIController ----------
+  const UIController = (movieService, favorites) => {
+    // Cache DOM references once (avoid repeated queries)
+    const els = {
+      tabs: document.querySelectorAll('.tab-btn'),
+      views: {
+        search: document.getElementById('searchView'),
+        favorites: document.getElementById('favoritesView')
+      },
+      results: document.getElementById('results'),
+      resultsEmpty: document.getElementById('resultsEmpty'),
+      favGrid: document.getElementById('favoritesGrid'),
+      favEmpty: document.getElementById('favoritesEmpty'),
+      status: document.getElementById('status'),
+      form: document.getElementById('searchForm'),
+      query: document.getElementById('query'),
+      modalBackdrop: document.getElementById('modalBackdrop'),
+      modalPoster: document.getElementById('modalPoster'),
+      modalTitle: document.getElementById('modalTitle'),
+      modalMeta: document.getElementById('modalMeta'),
+      modalPlot: document.getElementById('modalPlot'),
+      modalFavBtn: document.getElementById('modalFavBtn'),
+      modalCloseBtn: document.getElementById('modalCloseBtn'),
+    };
+
+    // Local UI state
+    let currentResults = [];   // last search set (shallow movie info)
+    let currentDetails = null; // details shown in the modal
+
+    // Utility: status message in the toolbar
+    function setStatus(msg){ els.status.textContent = msg || ''; }
+
+    // Switch visible view (Search vs Favorites)
+    function switchTab(name){
+      els.tabs.forEach(btn => {
+        const active = btn.dataset.tab === name;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', String(active));
+      });
+      Object.entries(els.views).forEach(([key, el]) => { el.hidden = key !== name; });
+      if (name === 'favorites') renderFavorites();
+    }
+
+    // Render a single movie card
+    function card(movie){
+      const c = document.createElement('div');
+      c.className = 'card';
+
+      const img = document.createElement('img');
+      img.alt = `${movie.Title} Poster`;
+      img.src = (movie.Poster && movie.Poster !== 'N/A') ? movie.Poster : 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="100%" height="100%" fill="%230c1530"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="%23fff" font-size="16">No Poster</text></svg>';
+
+      const body = document.createElement('div');
+      body.className = 'body';
+
+      const title = document.createElement('div');
+      title.className = 'title';
+      title.title = movie.Title; // tooltip with full title
+      title.textContent = movie.Title;
+
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.textContent = `${movie.Year} · ${movie.Type ? movie.Type.toUpperCase() : 'MOVIE'}`;
+
+      const row = document.createElement('div');
+      row.className = 'row';
+
+      const detailsBtn = document.createElement('button');
+      detailsBtn.textContent = 'Details';
+      detailsBtn.addEventListener('click', () => openDetails(movie.imdbID));
+
+      const favBtn = document.createElement('button');
+      favBtn.textContent = favorites.has(movie.imdbID) ? 'Remove' : 'Add to Favorites';
+      favBtn.addEventListener('click', () => toggleFavorite(movie));
+
+      row.append(detailsBtn, favBtn);
+      body.append(title, meta, row);
+      c.append(img, body);
+      return c;
+    }
+
+    // Render search results grid
+    function renderResults(list){
+      els.results.innerHTML = '';
+      if (!list || list.length === 0){ els.resultsEmpty.hidden = false; return; }
+      els.resultsEmpty.hidden = true;
+      const frag = document.createDocumentFragment();
+      list.forEach(m => frag.appendChild(card(m)));
+      els.results.appendChild(frag);
+    }
+
+    // Render favorites grid
+    function renderFavorites(){
+      const list = favorites.list();
+      els.favGrid.innerHTML = '';
+      if (list.length === 0){ els.favEmpty.hidden = false; return; }
+      els.favEmpty.hidden = true;
+      const frag = document.createDocumentFragment();
+      list.forEach(m => frag.appendChild(card(m)));
+      els.favGrid.appendChild(frag);
+    }
+
+    // Add/remove favorite, then refresh dependent views
+    function toggleFavorite(movie){
+      if (favorites.has(movie.imdbID)) favorites.remove(movie.imdbID);
+      else favorites.add(movie);
+      renderResults(currentResults);   // refresh visible buttons in cards
+      renderFavorites();               // keep favorites in sync
+      if (currentDetails && currentDetails.imdbID === movie.imdbID) updateModalFavState();
+    }
+
+    // Open modal with detailed info
+    async function openDetails(imdbID){
+      try{
+        setStatus('Loading details…');
+        const d = await movieService.details(imdbID);
+        currentDetails = d;
+        els.modalPoster.src = (d.Poster && d.Poster !== 'N/A') ? d.Poster : '';
+        els.modalTitle.textContent = `${d.Title}`;
+        els.modalMeta.textContent = `${d.Year} • ${d.Genre || ''} • ${d.Runtime || ''}`;
+        els.modalPlot.textContent = d.Plot || '';
+        updateModalFavState();
+        showModal(true);
+      }catch(err){
+        alert(err.message || 'Failed to load details');
+      }finally{ setStatus(''); }
+    }
+
+    // Reflect favorite state inside modal action button
+    function updateModalFavState(){
+      if (!currentDetails) return;
+      const inFav = favorites.has(currentDetails.imdbID);
+      els.modalFavBtn.textContent = inFav ? 'Remove from Favorites' : 'Add to Favorites';
+    }
+
+    // Simple show/hide utility for modal
+    function showModal(visible){
+      els.modalBackdrop.classList.toggle('show', !!visible);
+      els.modalBackdrop.setAttribute('aria-hidden', String(!visible));
+    }
+
+    // Handle search submit
+    async function onSearch(evt){
+      evt.preventDefault();
+      const q = els.query.value.trim();
+      if (!q){ renderResults([]); setStatus(''); return; }
+      try{
+        setStatus('Searching…');
+        const data = await movieService.search(q);
+        currentResults = (data.Search || []).map(x => ({
+          imdbID: x.imdbID,
+          Title: x.Title,
+          Year: x.Year,
+          Poster: x.Poster,
+          Type: x.Type
+        }));
+        if (data.Error) setStatus(data.Error);
+        else setStatus(`Found ${data.totalResults || currentResults.length} result(s)`);
+        renderResults(currentResults);
+      }catch(err){
+        setStatus(err.message || 'Search failed');
+        renderResults([]);
+      }
+    }
+
+    // Wire up events and draw initial UI
+    function init(){
+      // Tabs
+      els.tabs.forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+      // Form
+      els.form.addEventListener('submit', onSearch);
+      // Modal controls (click outside to close)
+      els.modalCloseBtn.addEventListener('click', () => showModal(false));
+      els.modalBackdrop.addEventListener('click', (e) => { if (e.target === els.modalBackdrop) showModal(false); });
+      els.modalFavBtn.addEventListener('click', () => { if (currentDetails) toggleFavorite(currentDetails); });
+
+      // Initial empty states
+      renderResults([]);
+      renderFavorites();
+    }
+
+    return { init };
+  };
+
+  // ---------- Bootstrapping apiKey----------
+  const apiKey = 'dc0f722b';
+  const movieService = MovieService(apiKey);
+  const favoritesManager = FavoritesManager();
+  const ui = UIController(movieService, favoritesManager);
+  document.addEventListener('DOMContentLoaded', () => ui.init());
+  </script>
+</body>
+</html>
